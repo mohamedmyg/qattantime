@@ -643,5 +643,71 @@ window.addEventListener('scroll',()=>{if(!/^#[tc]\d/.test(location.hash))lastY=w
 setInterval(()=>{if(/^#[tc]\d/.test(location.hash)){const y=window.scrollY;route();window.scrollTo(0,y)}},60000);
 route();
 </script>
+<!-- عداد الزوار: بداية -->
+<div class="wrap" id="visits" style="color:var(--mute);margin-bottom:24px" hidden>
+  <p style="text-align:center">عدد الزيارات: <b id="visitsNum"></b></p>
+  <details id="visitLog" class="panel">
+    <summary style="cursor:pointer;font-weight:700;color:var(--ink)">سجل الزيارات (آخر 14 يومًا)</summary>
+    <table style="width:100%;border-collapse:collapse;margin-top:10px;text-align:center">
+      <thead><tr><th>اليوم</th><th>التاريخ</th><th>الزيارات</th></tr></thead>
+      <tbody id="visitRows"></tbody>
+    </table>
+  </details>
+</div>
+<script>
+(function(){
+  if(!/^https?:$/.test(location.protocol))return;   // لا يعد عند فتح الملف من الجهاز
+  var API='https://abacus.jasoncameron.dev/', NS='school-bell-kw-7f3a9c/';
+  var START='2026-12-07';                           // أول يوم في السجل
+  function day(back){                               // تاريخ اليوم بتوقيت الكويت
+    return new Date(Date.now()+3*36e5-back*864e5).toISOString().slice(0,10);
+  }
+  function load(k){try{return localStorage.getItem(k)}catch(e){return null}}
+  function save(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+  function call(op,key){
+    return fetch(API+op+'/'+NS+key,{cache:'no-store'}).then(function(r){
+      if(r.status===404)return 0;
+      if(!r.ok)throw 0;
+      return r.json().then(function(x){return x.value});
+    });
+  }
+  var today=day(0);
+  // الإجمالي: زيارة واحدة لكل متصفح في اليوم
+  var total=call(load('tt.visit')===today?'get':'hit','visits').then(function(n){
+    save('tt.visit',today);
+    document.getElementById('visitsNum').textContent=n.toLocaleString('en-US');
+    document.getElementById('visits').hidden=false;
+  });
+  // عداد اليوم
+  var daily=(load('tt.day')===today?Promise.resolve():call('hit','day-'+today).then(function(){save('tt.day',today)}));
+  total.catch(function(){});
+  daily.catch(function(){});
+
+  var box=document.getElementById('visitLog');
+  box.addEventListener('toggle',function(){
+    if(!box.open)return;
+    var body=document.getElementById('visitRows');
+    body.textContent='';
+    daily.catch(function(){}).then(function(){
+      for(var i=0;i<14;i++){
+        var d=day(i); if(d<START)break;
+        var tr=body.insertRow();
+        tr.style.borderTop='1px solid var(--line)';
+        tr.insertCell().textContent=new Date(d+'T12:00:00Z').toLocaleDateString('ar-KW',{weekday:'long',timeZone:'UTC'});
+        tr.insertCell().textContent=d;
+        fill(tr.insertCell(),d,i);
+      }
+    });
+  });
+  function fill(cell,d,i){
+    var k='tt.log.'+d, old=i>1?load(k):null;        // الأيام السابقة تُحفظ لتقليل الطلبات
+    if(old!==null){cell.textContent=old;return}
+    cell.textContent='…';
+    call('get','day-'+d).then(function(n){cell.textContent=n;if(i>1)save(k,n)})
+      .catch(function(){cell.textContent='—'});
+  }
+})();
+</script>
+<!-- عداد الزوار: نهاية -->
 </body>
 </html>
