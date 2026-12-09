@@ -163,9 +163,29 @@ table.m{border-collapse:separate;border-spacing:0;font-size:.72rem;--cw:32px}
 .m td.c{font-weight:700}
 .m td.hl{background:var(--hl);color:var(--hl-ink);font-weight:800}
 .m td.dbl{box-shadow:inset 0 2px 0 var(--navy2)}
-.m .tot{min-width:40px;color:var(--mute);font-weight:700;background:var(--bg)}
+.m .tot{min-width:46px;color:var(--mute);font-weight:700;background:var(--bg)}
 .zoomnote{margin:6px 2px 0;color:var(--mute);font-size:.85rem}
 
+/* جدول الشعب الدراسية (نفس نموذج الجدول العام للشعب) */
+table.s{border-collapse:separate;border-spacing:0;font-size:.62rem;--cw:62px}
+.s caption{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.s th,.s td{padding:2px 1px;text-align:center;vertical-align:middle;border-inline-end:1px solid var(--line);border-bottom:1px solid var(--line);line-height:1.2}
+.s td{min-width:var(--cw);max-width:var(--cw);height:46px;overflow:hidden}
+.s thead th{position:sticky;top:0;z-index:3;background:var(--bg);font-weight:700;height:26px;white-space:nowrap}
+.s thead tr:nth-child(2) th{top:26px;font-weight:600;color:var(--mute)}
+.s th.nm{position:sticky;inset-inline-start:0;z-index:2;background:var(--card);min-width:54px;font-size:.85rem;font-weight:800;border-inline-end:2px solid var(--navy2)}
+.s thead th.nm{z-index:5;background:var(--bg)}
+.s th.nm a{color:inherit;text-decoration:none}
+.s tr.gs th.nm{background:var(--navy2);color:#fff}.s tr.gs td{background:var(--navy2);height:18px;padding:0}
+.s thead th.today,.s td.today{background:var(--today)}
+.s thead th.cur{box-shadow:inset 0 -3px 0 var(--now)}
+.s td.f{color:var(--mute)}
+.s td b{display:block;font-size:.72rem;font-weight:800;white-space:nowrap}
+.s td span{display:block;font-size:.56rem;color:var(--mute);font-weight:400}
+.s td.hl{background:var(--hl);color:var(--hl-ink)}.s td.hl span{color:inherit;opacity:.85}
+.s td.dbl{box-shadow:inset 0 2px 0 var(--navy2)}
+.s td.sep,.s thead th.sep{border-inline-end:2px solid var(--navy2)}
+.s td hr{border:0;border-top:1px solid var(--line);margin:2px 0}
 @media (min-width:600px){.classes{grid-template-columns:repeat(6,1fr)}.g td{height:58px;font-size:.9rem}.g td.t{font-size:.82rem}}
 @media print{.top .tabs,.tools,.back,.foot .noprint{display:none}body{background:#fff}}
 </style>
@@ -181,6 +201,7 @@ table.m{border-collapse:separate;border-spacing:0;font-size:.72rem;--cw:32px}
       <button role="tab" id="tab-t" aria-selected="true">المعلمون<span class="cnt" id="cnt-t"></span></button>
       <button role="tab" id="tab-c" aria-selected="false">الفصول<span class="cnt" id="cnt-c"></span></button>
       <button role="tab" id="tab-a" aria-selected="false">الجدول العام</button>
+      <button role="tab" id="tab-s" aria-selected="false">جدول الشعب</button>
       <button role="tab" id="tab-m" aria-selected="false">تنبيهاتي</button>
     </div>
   </div>
@@ -252,6 +273,7 @@ function renderList(){
   $('#res').innerHTML=n?html:'<p class="empty">لا يوجد معلم بهذا الاسم. جرّب جزءًا آخر من الاسم.</p>';
 }
 const total=t=>t.L.reduce((s,l)=>s+l[1],0);
+const lastN=t=>t.L.filter(([c,sp,l])=>/^\d+\/\d+$/.test(l)&&(c+sp-1)%7===6).length;
 
 function viewClasses(){
   let html='';
@@ -365,7 +387,7 @@ function renderMat(){
   const info=nowInfo(),nq=norm(q);
   let h='<div class="mat"><table class="m" style="--cw:'+CWS[zi]+'px"><caption>الجدول العام للمعلمين</caption><thead><tr><th class="nm" rowspan="2" scope="col">المعلم</th>';
   DAYS.forEach((d,i)=>h+='<th colspan="7" id="dh'+i+'" scope="colgroup"'+(i===info.day?' class="today"':'')+'>'+d+'</th>');
-  h+='<th rowspan="2" class="tot" scope="col">حصص</th></tr><tr>';
+  h+='<th rowspan="2" class="tot" scope="col">حصص</th><th rowspan="2" class="tot" scope="col" title="عدد الحصص الأخيرة (الحصة السابعة)">الأخيرات</th></tr><tr>';
   for(let d=0;d<5;d++)for(let p=0;p<7;p++){
     const c=d===info.day?(p===info.p?' class="today cur"':' class="today"'):'';
     h+='<th scope="col"'+c+' title="الحصة '+PN[p]+'">'+(p+1)+'</th>';
@@ -374,7 +396,7 @@ function renderMat(){
   let n=0;
   DEPTS.forEach(dp=>{
     const rows=T.filter(t=>t.d===dp&&(!nq||t.k.includes(nq)));if(!rows.length)return;
-    h+='<tr class="dep"><th class="nm" scope="row">'+esc(dp)+'</th><td colspan="36"></td></tr>';
+    h+='<tr class="dep"><th class="nm" scope="row">'+esc(dp)+'</th><td colspan="37"></td></tr>';
     rows.forEach(t=>{
       n++;const at={},skip={};t.L.forEach(([c,sp,l,b])=>at[c]={l,sp,b});
       h+='<tr><th class="nm" scope="row"><a href="#t'+t.i+'">'+esc(t.n)+'</a></th>';
@@ -385,13 +407,63 @@ function renderMat(){
         for(let k=1;k<x.sp;k++)skip[col+k]=1;
         h+='<td class="c'+td+(x.b?' hl':'')+(x.sp>1?' dbl':'')+'"'+(x.sp>1?' colspan="'+x.sp+'"':'')+'>'+lab(x.l)+'</td>';
       }
-      h+='<td class="tot">'+total(t)+'</td></tr>';
+      h+='<td class="tot">'+total(t)+'</td><td class="tot">'+lastN(t)+'</td></tr>';
     });
   });
   h+='</tbody></table></div>';
   $('#mat').innerHTML=n?h:'<p class="empty">لا يوجد معلم بهذا الاسم. جرّب جزءًا آخر من الاسم.</p>';
 }
 
+
+/* ---------- جدول الشعب الدراسية ---------- */
+const SUBJ={'الإسلامية':'الإسلامية','اللغة العربية':'عربي','اللغة الإنجليزية':'انجليزي','الرياضيات':'الرياضيات','العلوم':'العلوم','الاجتماعيات':'اجتماعيات','الحاسوب':'حاسوب','الإلكترونيات':'كهرباء','الديكور':'ديكور','البدنية':'بدنية','الموسيقى':'موسيقى','الفنية':'فنية'};
+const SEC={};
+T.forEach(t=>t.L.forEach(([c,sp,l,b])=>{if(!/^\d+\/\d+$/.test(l))return;const r=SEC[l]=SEC[l]||{};(r[c]=r[c]||{sp,xs:[]}).xs.push(t);}));
+const secKeys=Object.keys(SEC).sort((a,b)=>{const[x1,y1]=a.split('/').map(Number),[x2,y2]=b.split('/').map(Number);return y1-y2||x1-x2});
+let zs=1;const CWS2=[50,62,78,96];
+function secCell(o){
+  const g={};o.xs.forEach(t=>(g[t.d]=g[t.d]||[]).push(t.n));
+  return Object.keys(g).map(d=>'<b>'+esc(SUBJ[d]||d)+'</b><span>'+g[d].map(esc).join(' / ')+'</span>').join('<hr>');
+}
+function viewSections(){
+  app.innerHTML='<div class="tools"><input class="search" type="search" id="q" placeholder="ابحث عن شعبة مثل 3/8 أو عن معلم" autocomplete="off" value="'+esc(q)+'" aria-label="بحث"><div class="chips" id="jump">'+DAYS.map((d,i)=>'<button class="chip" data-day="'+i+'">'+d+'</button>').join('')+
+    '<button class="chip" id="zin" aria-label="تكبير الجدول">تكبير +</button><button class="chip" id="zout" aria-label="تصغير الجدول">تصغير −</button></div></div><div id="mat"></div>'+
+    '<p class="zoomnote">الجدول العام للشعب الدراسية: كل صف شعبة، وكل خانة المادة واسم المعلم. الحصة المزدوجة تظهر في خانة واحدة ممتدة. اضغط اسم الشعبة لفتح جدولها.</p>';
+  $('#q').addEventListener('input',e=>{q=e.target.value;renderSec()});
+  $('#jump').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+    if(b.id==='zin'){zs=Math.min(CWS2.length-1,zs+1);renderSec();return}
+    if(b.id==='zout'){zs=Math.max(0,zs-1);renderSec();return}
+    const el=$('#sh'+b.dataset.day);if(el)el.scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'});});
+  renderSec();
+}
+function renderSec(){
+  const info=nowInfo(),nq=norm(q);
+  let h='<div class="mat"><table class="s" style="--cw:'+CWS2[zs]+'px"><caption>الجدول العام للشعب الدراسية</caption><thead><tr><th class="nm" rowspan="2" scope="col">الشعبة</th>';
+  DAYS.forEach((d,i)=>h+='<th colspan="7" id="sh'+i+'" scope="colgroup" class="sep'+(i===info.day?' today':'')+'">'+d+'</th>');
+  h+='</tr><tr>';
+  for(let d=0;d<5;d++)for(let p=0;p<7;p++)h+='<th scope="col" class="'+(p===6?'sep':'')+(d===info.day?' today'+(p===info.p?' cur':''):'')+'" title="الحصة '+PN[p]+'">'+PN[p]+'</th>';
+  h+='</tr></thead><tbody>';
+  let n=0,lastG=0;
+  secKeys.forEach(k=>{
+    const row=SEC[k],g=+k.split('/')[1];
+    if(nq&&!(norm(k).includes(nq)||Object.values(row).some(o=>o.xs.some(t=>t.k.includes(nq)))))return;
+    n++;
+    if(g!==lastG){lastG=g;h+='<tr class="gs"><th class="nm" scope="row">'+g+'</th><td colspan="35"></td></tr>'}
+    h+='<tr><th class="nm" scope="row"><a href="#c'+k.replace('/','-')+'">'+lab(k)+'</a></th>';
+    const skip={};
+    for(let d=0;d<5;d++)for(let p=0;p<7;p++){
+      const col=d*7+p;if(skip[col])continue;
+      const o=row[col],td=(d===info.day?' today':'')+(p===6?' sep':'');
+      if(!o){h+='<td class="f'+td+'">–</td>';continue}
+      const sp=Math.min(o.sp,7-p);for(let j=1;j<sp;j++)skip[col+j]=1;
+      const end=(p+sp-1===6)?' sep':'';
+      h+='<td class="'+(d===info.day?'today':'')+end+(o.xs.some(t=>t.L.some(x=>x[0]===col&&x[3]))?' hl':'')+(sp>1?' dbl':'')+'"'+(sp>1?' colspan="'+sp+'"':'')+'>'+secCell(o)+'</td>';
+    }
+    h+='</tr>';
+  });
+  h+='</tbody></table></div>';
+  $('#mat').innerHTML=n?h:'<p class="empty">لا توجد شعبة أو معلم بهذا الاسم.</p>';
+}
 
 /* ---------- تنبيهاتي ---------- */
 const ART=/*ART*/false;
@@ -620,16 +692,17 @@ setInterval(engine,1000);
 
 /* ---------- التنقل ---------- */
 function setTab(which){
-  $('#tab-t').setAttribute('aria-selected',which==='t');$('#tab-c').setAttribute('aria-selected',which==='c');$('#tab-a').setAttribute('aria-selected',which==='a');$('#tab-m').setAttribute('aria-selected',which==='m');
+  $('#tab-t').setAttribute('aria-selected',which==='t');$('#tab-c').setAttribute('aria-selected',which==='c');$('#tab-a').setAttribute('aria-selected',which==='a');$('#tab-m').setAttribute('aria-selected',which==='m');$('#tab-s').setAttribute('aria-selected',which==='s');
 }
 let navs=0;window.addEventListener('hashchange',()=>navs++);
 function goBack(){ if(navs>0)history.back(); else location.hash=/^#c\d/.test(location.hash)?'classes':''; }
 function route(){
   const h=location.hash.slice(1);
-  app.className='wrap'+(h==='all'?' wide':'');
+  app.className='wrap'+(h==='all'||h==='sections'?' wide':'');
   if(/^t\d+$/.test(h)){setTab('t');viewTeacher(+h.slice(1));window.scrollTo(0,0)}
   else if(/^c\d-?\d?/.test(h)&&h.length>2){setTab('c');viewClass(h.slice(1).replace('-','/'));window.scrollTo(0,0)}
   else if(h==='me'){setTab('m');viewMe();window.scrollTo(0,0)}
+  else if(h==='sections'){setTab('s');viewSections();window.scrollTo(0,0)}
   else if(h==='all'){setTab('a');viewAll();window.scrollTo(0,0)}
   else if(h==='classes'){setTab('c');viewClasses();window.scrollTo(0,lastY)}
   else{setTab('t');viewTeachers();window.scrollTo(0,lastY)}
@@ -637,77 +710,12 @@ function route(){
 $('#tab-t').addEventListener('click',()=>{lastY=0;location.hash='';if(!location.hash)route()});
 $('#tab-c').addEventListener('click',()=>{lastY=0;location.hash='classes'});
 $('#tab-a').addEventListener('click',()=>{lastY=0;location.hash='all'});
+$('#tab-s').addEventListener('click',()=>{lastY=0;location.hash='sections'});
 $('#tab-m').addEventListener('click',()=>{lastY=0;location.hash='me'});
 window.addEventListener('hashchange',route);
 window.addEventListener('scroll',()=>{if(!/^#[tc]\d/.test(location.hash))lastY=window.scrollY},{passive:true});
 setInterval(()=>{if(/^#[tc]\d/.test(location.hash)){const y=window.scrollY;route();window.scrollTo(0,y)}},60000);
 route();
 </script>
-<!-- عداد الزوار: بداية -->
-<div class="wrap" id="visits" style="color:var(--mute);margin-bottom:24px" hidden>
-  <p style="text-align:center">عدد الزيارات: <b id="visitsNum"></b></p>
-  <details id="visitLog" class="panel">
-    <summary style="cursor:pointer;font-weight:700;color:var(--ink)">سجل الزيارات (آخر 14 يومًا)</summary>
-    <table style="width:100%;border-collapse:collapse;margin-top:10px;text-align:center">
-      <thead><tr><th>اليوم</th><th>التاريخ</th><th>الزيارات</th></tr></thead>
-      <tbody id="visitRows"></tbody>
-    </table>
-  </details>
-</div>
-<script>
-(function(){
-  if(!/^https?:$/.test(location.protocol))return;   // لا يعد عند فتح الملف من الجهاز
-  var API='https://abacus.jasoncameron.dev/', NS='school-bell-kw-7f3a9c/';
-  var START='2026-12-07';                           // أول يوم في السجل
-  function day(back){                               // تاريخ اليوم بتوقيت الكويت
-    return new Date(Date.now()+3*36e5-back*864e5).toISOString().slice(0,10);
-  }
-  function load(k){try{return localStorage.getItem(k)}catch(e){return null}}
-  function save(k,v){try{localStorage.setItem(k,v)}catch(e){}}
-  function call(op,key){
-    return fetch(API+op+'/'+NS+key,{cache:'no-store'}).then(function(r){
-      if(r.status===404)return 0;
-      if(!r.ok)throw 0;
-      return r.json().then(function(x){return x.value});
-    });
-  }
-  var today=day(0);
-  // الإجمالي: زيارة واحدة لكل متصفح في اليوم
-  var total=call(load('tt.visit')===today?'get':'hit','visits').then(function(n){
-    save('tt.visit',today);
-    document.getElementById('visitsNum').textContent=n.toLocaleString('en-US');
-    document.getElementById('visits').hidden=false;
-  });
-  // عداد اليوم
-  var daily=(load('tt.day')===today?Promise.resolve():call('hit','day-'+today).then(function(){save('tt.day',today)}));
-  total.catch(function(){});
-  daily.catch(function(){});
-
-  var box=document.getElementById('visitLog');
-  box.addEventListener('toggle',function(){
-    if(!box.open)return;
-    var body=document.getElementById('visitRows');
-    body.textContent='';
-    daily.catch(function(){}).then(function(){
-      for(var i=0;i<14;i++){
-        var d=day(i); if(d<START)break;
-        var tr=body.insertRow();
-        tr.style.borderTop='1px solid var(--line)';
-        tr.insertCell().textContent=new Date(d+'T12:00:00Z').toLocaleDateString('ar-KW',{weekday:'long',timeZone:'UTC'});
-        tr.insertCell().textContent=d;
-        fill(tr.insertCell(),d,i);
-      }
-    });
-  });
-  function fill(cell,d,i){
-    var k='tt.log.'+d, old=i>1?load(k):null;        // الأيام السابقة تُحفظ لتقليل الطلبات
-    if(old!==null){cell.textContent=old;return}
-    cell.textContent='…';
-    call('get','day-'+d).then(function(n){cell.textContent=n;if(i>1)save(k,n)})
-      .catch(function(){cell.textContent='—'});
-  }
-})();
-</script>
-<!-- عداد الزوار: نهاية -->
 </body>
 </html>
