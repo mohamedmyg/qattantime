@@ -187,6 +187,7 @@ table.s{border-collapse:separate;border-spacing:0;font-size:.62rem;--cw:62px}
 .s td.sep,.s thead th.sep{border-inline-end:2px solid var(--navy2)}
 .s td hr{border:0;border-top:1px solid var(--line);margin:2px 0}
 @media (min-width:600px){.classes{grid-template-columns:repeat(6,1fr)}.g td{height:58px;font-size:.9rem}.g td.t{font-size:.82rem}}
+.vis{text-align:center;margin-top:14px!important}.vis b{color:var(--ink);font-variant-numeric:tabular-nums}
 @media print{.top .tabs,.tools,.back,.foot .noprint{display:none}body{background:#fff}}
 </style>
 </head>
@@ -210,6 +211,7 @@ table.s{border-collapse:separate;border-spacing:0;font-size:.62rem;--cw:62px}
 <footer class="wrap foot">
   <p><span class="key"></span>هذا جدول تجريبي استرشادي لا يعتد به </p>
   <p>مدير المدرسة: أ/ سالم العازمي<br>المدير المساعد: أ/ محمد المطيري</p>
+<p class="vis" id="vis" hidden>عدد الزائرين: <b id="visn"></b></p>
 </footer>
 
 <script>
@@ -716,6 +718,17 @@ window.addEventListener('hashchange',route);
 window.addEventListener('scroll',()=>{if(!/^#[tc]\d/.test(location.hash))lastY=window.scrollY},{passive:true});
 setInterval(()=>{if(/^#[tc]\d/.test(location.hash)){const y=window.scrollY;route();window.scrollTo(0,y)}},60000);
 route();
+/* عدّاد الزوّار: يُحتسب الجهاز مرة واحدة، ويحتاج اتصالًا بالإنترنت */
+(function(){
+  const NS='school-timetable-kw-7f3a9c',KEY='visitors',B='https://abacus.jasoncameron.dev/';
+  const show=n=>{const v=$('#vis');if(!v||!(n>=0))return;$('#visn').textContent=Number(n).toLocaleString('ar-EG');v.hidden=false};
+  const c=LS.get('tt.vis');if(c)show(+c);
+  const seen=LS.get('tt.vis.seen')==='1';
+  const ac=typeof AbortController!=='undefined'?new AbortController():null;
+  if(ac)setTimeout(()=>ac.abort(),8000);
+  fetch(B+(seen?'get/':'hit/')+NS+'/'+KEY,{signal:ac&&ac.signal}).then(r=>r.ok?r.json():Promise.reject()).then(j=>{
+    if(typeof j.value!=='number')return;LS.set('tt.vis',String(j.value));if(!seen)LS.set('tt.vis.seen','1');show(j.value)}).catch(()=>{});
+})();
 </script>
 </body>
 </html>
